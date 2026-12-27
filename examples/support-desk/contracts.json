@@ -1,0 +1,5 @@
+[
+  { "id": "C-1", "customer": "1", "title": "Birch & Co service contract", "plan": "premium", "annual_value": 4800, "renews_on": "2027-01-15", "readers": ["maya@shop.example"] },
+  { "id": "C-3", "customer": "3", "title": "Juniper Studio service contract", "plan": "standard", "annual_value": 1200, "renews_on": "2027-06-01", "readers": ["maya@shop.example", "ivo@shop.example"] },
+  { "id": "C-6", "customer": "6", "title": "Redwood Labs service contract", "plan": "premium", "annual_value": 9600, "renews_on": "2027-02-28", "readers": ["maya@shop.example"] }
+]

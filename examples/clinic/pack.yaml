@@ -1,0 +1,111 @@
+# The clinic example: the same gateway, a different world. Drafted by `cgw init`, then reviewed by a person.
+# A doctor opens only their own patients, and everything about a patient follows the patient's rule.
+
+name: clinic
+version: 1
+sources:
+  main:
+    kind: postgres
+    url_env: CLINIC_DATABASE_URL
+types:
+  appointment:
+    status: certified
+    description: A booked visit.
+    table: clinic.Appointments
+    key: id
+    label: reason
+    synonyms: [visit, booking]
+    search: [reason]
+    text: [reason]
+    dates: {start: scheduled_for}
+    access: { inherit: appointment_patient }
+    properties:
+      reason: text
+      status:
+        type: text
+        values: [booked, cancelled, completed]
+      scheduled_for:
+        type: timestamp
+        column: scheduledFor
+  doctor:
+    status: certified
+    description: A doctor at the clinic.
+    table: clinic.Doctors
+    key: id
+    label: full_name
+    synonyms: [physician]
+    search: [full_name]
+    text: [full_name]
+    access: everyone
+    properties:
+      full_name:
+        type: text
+        column: fullName
+      login: text
+      specialty: text
+  patient:
+    status: certified
+    description: A person treated at the clinic.
+    table: clinic.Patients
+    key: id
+    label: full_name
+    synonyms: []
+    search: [full_name, mrn]
+    text: [full_name]
+    access: { sql: "t.\"primaryDoctorId\" IN (SELECT d.id FROM clinic.\"Doctors\" d WHERE d.login = :subject)" }
+    properties:
+      full_name:
+        type: text
+        column: fullName
+      mrn: text
+      date_of_birth:
+        type: date
+        column: dateOfBirth
+  prescription:
+    status: certified
+    description: A medicine prescribed to a patient.
+    table: clinic.Prescriptions
+    key: id
+    label: medicine
+    synonyms: [medication]
+    search: [medicine]
+    text: [medicine]
+    dates: {created: prescribed_on}
+    access: { inherit: prescription_patient }
+    properties:
+      medicine: text
+      is_repeat:
+        type: boolean
+        column: isRepeat
+      prescribed_on:
+        type: date
+        column: prescribedOn
+links:
+  # declared foreign key
+  appointment_patient:
+    status: certified
+    from: appointment
+    to: patient
+    inverse: patient_appointments
+    via: {table: clinic.Appointments, from: id, to: patientId}
+  # guessed from the name, confirmed in the data (2 of 2 sampled values found)
+  appointment_doctor:
+    status: certified
+    from: appointment
+    to: doctor
+    inverse: doctor_appointments
+    via: {table: clinic.Appointments, from: id, to: doctorId}
+  # declared foreign key
+  patient_primary_doctor:
+    status: certified
+    from: patient
+    to: doctor
+    inverse: primary_doctor_patients
+    via: {table: clinic.Patients, from: id, to: primaryDoctorId}
+  # declared foreign key
+  prescription_patient:
+    status: certified
+    from: prescription
+    to: patient
+    inverse: patient_prescriptions
+    via: {table: clinic.Prescriptions, from: id, to: patientId}

@@ -1,0 +1,230 @@
+# The support desk example: drafted by `cgw init`, then reviewed by a person.
+# The review added: who may open what, plain descriptions, synonyms, a metric and the handbook.
+# People are identified by their work email (:subject).
+
+name: support-desk
+version: 1
+sources:
+  main:
+    kind: postgres
+    url_env: SOURCE_DATABASE_URL
+  contracts: # a second system, read through a connector of your own
+    kind: module
+    module: contracts-connector.ts
+types:
+  contract:
+    status: certified
+    description: A yearly service contract with a customer.
+    source: contracts
+    label: title
+    synonyms: [agreement, service contract]
+    dates: {due: renews_on}
+    access: connector # contracts-connector.ts decides
+    properties:
+      title: text
+      plan:
+        type: text
+        values: [premium, standard]
+      annual_value: number
+      renews_on: date
+  customer:
+    status: certified
+    description: A company or person that buys from the shop.
+    source: main
+    table: customers
+    key: id
+    label: name
+    synonyms: [client, account, buyer]
+    search: [name]
+    text: [name]
+    dates: {created: created_at}
+    access: { sql: "EXISTS (SELECT 1 FROM users me WHERE me.email = :subject)" } # any member of staff
+    properties:
+      name: text
+      tier:
+        type: text
+        values: [bronze, gold, silver]
+      region:
+        type: text
+        values: [north, south]
+      created_at: timestamp
+  order:
+    status: certified
+    description: One purchase by a customer.
+    source: main
+    table: orders
+    key: id
+    label: order_number
+    synonyms: [purchase]
+    search: [order_number]
+    text: [order_number]
+    dates: {created: placed_at, completed: delivered_at}
+    access: { sql: "EXISTS (SELECT 1 FROM users me WHERE me.email = :subject)" }
+    properties:
+      order_number: text
+      status:
+        type: text
+        values: [cancelled, delivered, processing, shipped]
+      total: number
+      placed_at: timestamp
+      delivered_at: timestamp
+  product:
+    status: certified
+    description: Something the shop sells.
+    source: main
+    table: products
+    key: id
+    label: name
+    synonyms: [item]
+    search: [name, sku]
+    text: [name, description]
+    access: everyone
+    properties:
+      sku: text
+      name: text
+      description: text
+      price: number
+  team:
+    status: certified
+    description: A support team.
+    source: main
+    table: teams
+    key: id
+    label: name
+    synonyms: []
+    search: [name]
+    text: [name]
+    access: everyone
+    properties:
+      name: text
+      region: text
+  ticket_comment:
+    status: certified
+    description: An internal note on a ticket.
+    source: main
+    table: ticket_comments
+    key: id
+    label: body
+    synonyms: [comment, note]
+    search: [body]
+    text: [body]
+    dates: {created: created_at}
+    access: { inherit: ticket_comment_ticket } # whoever may open the ticket
+    properties:
+      body: text
+      created_at: timestamp
+  ticket:
+    status: certified
+    description: A problem or request a customer raised.
+    source: main
+    table: tickets
+    key: id
+    label: subject
+    synonyms: [issue, case, request]
+    search: [subject, code]
+    text: [subject, description]
+    dates: {created: opened_at, completed: resolved_at, due: due_on}
+    access: { sql: "EXISTS (SELECT 1 FROM users me WHERE me.email = :subject AND (me.role = 'head of support' OR t.assignee_id IN (SELECT mate.id FROM users mate WHERE mate.team_id = me.team_id)))" } # own team; the head of support sees all
+    properties:
+      code: text
+      subject: text
+      description: text
+      status:
+        type: text
+        values: [open, resolved, waiting]
+      priority:
+        type: text
+        values: [low, normal, high, urgent]
+      opened_at: timestamp
+      due_on: date
+      resolved_at: timestamp
+  user:
+    status: certified
+    description: A member of the support staff.
+    source: main
+    table: users
+    key: id
+    label: full_name
+    synonyms: [agent, assignee, colleague]
+    search: [full_name]
+    text: [full_name]
+    access: everyone
+    properties:
+      full_name: text
+      email: text
+      role:
+        type: text
+        values: [agent, head of support]
+links:
+  # joins the two systems
+  contract_customer:
+    status: certified
+    from: contract
+    to: customer
+    inverse: customer_contracts
+    via: {source: contracts}
+  # declared foreign key
+  order_customer:
+    status: certified
+    from: order
+    to: customer
+    inverse: customer_orders
+    via: {table: orders, from: id, to: customer_id}
+  # declared foreign key
+  ticket_comment_ticket:
+    status: certified
+    from: ticket_comment
+    to: ticket
+    inverse: ticket_comments
+    via: {table: ticket_comments, from: id, to: ticket_id}
+  # declared foreign key
+  ticket_customer:
+    status: certified
+    from: ticket
+    to: customer
+    inverse: customer_tickets
+    via: {table: tickets, from: id, to: customer_id}
+  # declared foreign key
+  ticket_assignee:
+    status: certified
+    from: ticket
+    to: user
+    inverse: assignee_tickets
+    via: {table: tickets, from: id, to: assignee_id}
+  # declared foreign key
+  ticket_blocked_by:
+    status: certified
+    from: ticket
+    to: ticket
+    inverse: blocks
+    via: {table: tickets, from: id, to: blocked_by_id}
+  # guessed from the name, confirmed in the data (7 of 7 sampled values found)
+  ticket_order:
+    status: certified
+    from: ticket
+    to: order
+    inverse: order_tickets
+    via: {table: tickets, from: id, to: order_id}
+  # declared foreign key
+  user_team:
+    status: certified
+    from: user
+    to: team
+    inverse: team_users
+    via: {table: users, from: id, to: team_id}
+  # join table order_items; declared foreign key
+  order_products:
+    status: certified
+    from: order
+    to: product
+    inverse: product_orders
+    via: {table: order_items, from: order_id, to: product_id}
+metrics:
+  lifetime_value:
+    description: Total of a customer's orders, leaving out cancelled ones.
+    on: customer
+    owner: finance
+    version: 1
+    sql: SELECT sum(o.total) FROM orders o WHERE o.customer_id = :id AND o.status <> 'cancelled'
+documents:
+  - { name: handbook, folder: handbook, kind: policy, access: everyone }
