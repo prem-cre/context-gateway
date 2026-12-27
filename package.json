@@ -1,0 +1,30 @@
+{
+  "name": "context-gateway",
+  "version": "0.5.0",
+  "license": "Apache-2.0",
+  "description": "Plug in your databases, get permission-checked, cited company context for AI agents over MCP.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "cgw": "tsx src/cli.ts",
+    "demo": "tsx examples/demo.ts",
+    "migrate": "tsx src/migrate.ts",
+    "memory": "tsx src/memory/cli.ts",
+    "bench": "tsx test/bench.ts",
+    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^3.7.6",
+    "neo4j-driver": "^6.3.2",
+    "pg": "^8.13.0",
+    "unpdf": "^1.3.2",
+    "yaml": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}

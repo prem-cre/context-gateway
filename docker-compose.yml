@@ -1,0 +1,51 @@
+# Local dev database. pgvector comes from the image.
+# Ports 5440 to 5442 so nothing collides with a Postgres or Neo4j you already run.
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: gateway_owner        # superuser: runs migrations only
+      POSTGRES_PASSWORD: owner_dev_pw
+      POSTGRES_DB: gateway
+    ports: ["5440:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway_owner -d gateway"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  # Apache AGE (graph extension for Postgres). Alternative to neo4j below: set GRAPH_ENGINE=age.
+  # Optional. Most managed Postgres services do not offer AGE, so in production it usually runs on its own server.
+  age:
+    image: apache/age:release_PG18_1.8.0
+    environment:
+      POSTGRES_USER: age_owner
+      POSTGRES_PASSWORD: age_dev_pw
+      POSTGRES_DB: graph
+    ports: ["5441:5432"]
+    volumes:
+      - agedata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U age_owner -d graph"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  # Graph projection of core.link. Postgres stays the record; this is rebuilt from it.
+  # Optional. Community edition (single database, so tenant isolation is a property filter in one wrapper).
+  neo4j:
+    image: neo4j:2026-community
+    environment:
+      NEO4J_AUTH: neo4j/graph_dev_pw
+    ports: ["7480:7474", "5442:7687"]
+    volumes:
+      - neo4jdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p graph_dev_pw 'RETURN 1' || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+volumes:
+  pgdata:
+  neo4jdata:
+  agedata:
